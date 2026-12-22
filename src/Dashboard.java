@@ -690,7 +690,7 @@ final class Dashboard {
     final String[] groups={"Listening & privacy","Voice & model","Mail & calendar","Mac & BrightERP","Backup & export","Personality & suggestions","Internet & location","Apps & notifications","About you & memory","Chat history","Alerts & checks"};
     void settings(){
         title("Settings","");
-        String[] details={"Speech highlights and task capture","Language, speaking speed and preview","Gmail previews and calendar access","USB connection and data import","365 days of activity","Style, daily check-ins and quiet hours","What Dobby can use online","Open apps, read and answer messages","Your name, details and saved notes","Save, clear or keep chats private","Missed messages, events, late tasks and clashes"};
+        String[] details={"Teach Dobby your voice, highlights, task capture","Language, speaking speed and preview","Gmail previews and calendar access","USB connection and data import","365 days of activity","Style, daily check-ins and quiet hours","What Dobby can use online","Open apps, read and answer messages","Your name, details and saved notes","Save, clear or keep chats private","Missed messages, events, late tasks and clashes"};
         String[] icons={"mic","speaker","mail","laptop","box","face","globe","grid","person","chat","clock"};
         int[] shades={Look.TEAL,Look.BLUE,Look.CORAL,Look.VIOLET,Look.AMBER,Look.CORAL,Look.BLUE,Look.VIOLET,Look.AMBER,Look.TEAL,Look.BLUE};
         section("Personal",new int[]{8,10,5,1},icons,shades,details);
@@ -836,6 +836,7 @@ final class Dashboard {
         preferences.setPadding(0,0,0,0);
         move(preferences,box);
         if(index==0){
+            Train.settings(this,box);
             Switch save=a.add(box,new Switch(a),"Keep important highlights",15);
             save.setChecked(a.memory.store.getBoolean("voiceLog",false));
             save.setOnCheckedChangeListener((v,on)->a.memory.store.edit().putBoolean("voiceLog",on).apply());

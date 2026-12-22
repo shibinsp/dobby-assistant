@@ -22,6 +22,7 @@ final class When {
     int from,to;
     boolean stated;
 
+    static int month(String name){return "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(name.substring(0,3).toLowerCase(Locale.ROOT))/3+1;}
     static String name(LocalDate d){return d.getDayOfMonth()+" "+d.getMonth().getDisplayName(TextStyle.FULL,Locale.ENGLISH);}
     static String day(DayOfWeek d){return d.getDisplayName(TextStyle.FULL,Locale.ENGLISH);}
     /** The date in the text, or null when there is none. */
@@ -60,7 +61,7 @@ final class When {
             while(number>at.lengthOfMonth()||at.atDay(number).isBefore(today)) at=at.plusMonths(1);
             w.date=at.atDay(number);
         } else {
-            int index="janfebmaraprmayjunjulaugsepoctnovdec".indexOf(month.substring(0,3).toLowerCase(Locale.ROOT))/3+1;
+            int index=month(month);
             YearMonth at=YearMonth.of(year==null?today.getYear():Integer.parseInt(year),index);
             if(year==null&&(at.isBefore(YearMonth.from(today))||number<=at.lengthOfMonth()&&at.atDay(number).isBefore(today))) at=at.plusYears(1);
             if(number>at.lengthOfMonth()) {

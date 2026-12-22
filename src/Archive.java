@@ -28,7 +28,7 @@ final class Archive {
             for(Map.Entry<String,?> entry:prefs.entrySet())if(entry.getKey().startsWith("repeat."+e.id+".") && (Long)entry.getValue()>=cutoff)repeats.put(entry.getValue());
             if(e.created<cutoff && e.completed<cutoff && repeats.length()==0 && (e.done||e.due<cutoff))continue;
             rows.put(new JSONObject().put("text",e.text).put("created",e.created).put("due",e.due).put("completed",e.completed)
-                .put("daily",e.daily).put("done",e.done).put("repeatCompletions",repeats));
+                .put("daily",e.daily).put("repeats",e.daily?Repeat.words(e.rule):"").put("done",e.done).put("repeatCompletions",repeats));
         }
         AtomicFile target=new AtomicFile(file(c));
         FileOutputStream output=target.startWrite();

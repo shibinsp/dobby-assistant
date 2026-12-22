@@ -181,6 +181,34 @@ public class LogicTest {
         same(true,Apps.missedCall(null,"Missed call","Ravi"));same("Ravi",Apps.caller("Missed voice call","Ravi"));same(false,Apps.missedCall("msg","Ravi","call me"));
         Memory.Entry old=new Memory.Entry();old.text="remind me to pay rent at 9 pm";old.due=1;
         same("Pay rent (2 days late)",Watch.late(java.util.Arrays.asList(old),2*86400000L+5));
+        String[][] rules={{"every monday at 9 am","weekly:1"},{"every Monday and Thursday","weekly:1,4"},{"on mondays","weekly:1"},{"every weekday at 8 am","weekly:1,2,3,4,5"},{"every weekend","weekly:6,7"},
+            {"on the 1st of every month, pay rent","monthly:1"},{"every month on the 5th","monthly:5"},{"every 10th","monthly:10"},{"on the last day of every month","monthly:31"},{"every month at 5 pm","monthly:22"},
+            {"every year on 4 March","yearly:3-4"},{"on 4 march every year","yearly:3-4"},{"every December 25","yearly:12-25"},{"every day","daily"},{"every morning","daily"},{"daily at 9 pm","daily"},{"weekly","weekly:2"},{"remind me on friday at 5 pm","null"},{"tell everyone on monday","null"}};
+        for(String[] r:rules) same(r[1],String.valueOf(Repeat.rule(r[0],tues)));
+        for(String t:new String[]{"every two weeks","every other monday","every 3 hours","twice a week","every hour"}) {boolean no=false;try {Repeat.rule(t,tues);} catch(IllegalArgumentException e) {no=true;} same(true,no);}
+        same("2026-12-28",Repeat.from("weekly:1",tues).toString());same("2026-12-31",Repeat.from("monthly:31",tues).toString());
+        same("2027-02-28",Repeat.from("monthly:31",java.time.LocalDate.of(2027,2,1)).toString());same("2027-03-04",Repeat.from("yearly:3-4",tues).toString());
+        same("2027-02-28",Repeat.from("yearly:2-29",java.time.LocalDate.of(2027,1,1)).toString());
+        java.time.ZonedDateTime ten=tues.atTime(10,0).atZone(java.time.ZoneId.systemDefault());
+        same("2026-12-29T09:00",Repeat.next("weekly:2",java.time.LocalTime.of(9,0),ten).toLocalDateTime().toString());
+        same("2026-12-22T11:00",Repeat.next("weekly:2",java.time.LocalTime.of(11,0),ten).toLocalDateTime().toString());
+        String[][] firsts={{"every monday at 9 am","2026-12-28T09:00"},{"every monday at 5","2026-12-28T17:00"},{"on the 1st of every month pay rent","2027-01-01T09:00"},{"every night","2026-12-22T21:00"},{"every day at 8 in the evening","2026-12-22T20:00"}};
+        for(String[] f:firsts) same(f[1],java.time.Instant.ofEpochMilli(Memory.first(f[0],Repeat.rule(f[0],tues),ten)).atZone(ten.getZone()).toLocalDateTime().toString());
+        same("2026-12-22T17:00",due("remind me at 5 to call Ravi"));same("2026-12-22T21:00",due("remind me at 9 to call Ravi"));same("2026-12-23T09:00",due("remind me tomorrow at 9 to call"));same("2026-12-22T11:00",due("remind me at 11"));
+        same("Every Monday and Thursday",Repeat.words("weekly:1,4"));same("Every month on the 22nd",Repeat.words("monthly:22"));same("Every year on 4 March",Repeat.words("yearly:3-4"));
+        same("Submit the report",Memory.tidy("remind me every monday at 9 am to submit the report"));
+        same("Pay rent",Memory.tidy("On the 1st of every month, pay rent"));same("Call mum",Memory.tidy("remind me to call mum every sunday at 6 pm"));same("Call Ravi",Memory.tidy("remind me to call Ravi On Friday"));
+        same("▁HIGH ▁DO B B Y",Tune.usable(java.util.Arrays.asList(" HIGH"," DO","B","B","Y")));
+        same("▁HE Y ▁DO LL ▁BE",Tune.usable(java.util.Arrays.asList(" HE","Y"," DO","LL"," BE"," CALL","ED")));
+        for(String t:new String[]{" HIGH, BO,B,B,Y"," HE,Y, BO,D,Y"," I, DO, BE"," HE, WAS, HERE",""}) same("",Tune.usable(java.util.Arrays.asList(t.split(","))));
+        same("a :3/b :3",Tune.keywords(java.util.Arrays.asList("a","b")," :3"));
+        float[] still=new float[38400],spoken=new float[38400];for(int i=9600;i<19200;i++) spoken[i]=(i%2==0?.1f:-.1f);
+        same(false,Train.heard(still));same(true,Train.heard(spoken));
+        same(Wake.USUAL.length,Wake.all("").split("/").length);same(Wake.USUAL.length,Wake.all("▁HIGH ▁DO B B Y :4.0 #0.03").split("/").length);same(true,Wake.all("▁HIGH ▁DO B B Y :4.0 #0.03").startsWith("▁HIGH ▁DO B B Y :4.0 #0.03/"));
+        same("▁HAD ▁HO B B Y",Tune.usable(java.util.Arrays.asList(" HAD"," HO","B","B","Y")));same("▁HE AD ▁TO B Y",Tune.usable(java.util.Arrays.asList(" HE","AD"," TO","B","Y")));
+        for(String t:new String[]{" HAD, TO, BE"," HE, HAD, TO"," HAD, THE, BO,Y"," HE, HO,B,B,Y"," HAD, HE, BE,EN"}) same("",Tune.usable(java.util.Arrays.asList(t.split(","))));
+        float[] steady=new float[320000];for(int i=0;i<steady.length;i++) steady[i]=(i%2==0?.05f:-.05f);
+        same(true,Train.talking(steady,.002f));same(false,Train.talking(new float[320000],.002f));same(false,Train.talking(steady,.04f));
         System.out.println(count+" phone logic checks passed");
     }
 }

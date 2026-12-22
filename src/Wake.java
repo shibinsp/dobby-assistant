@@ -13,7 +13,21 @@ final class Wake {
     private final float[] loud=new float[FRAME];
     private int seen,left,quiet=3;
     private float floor=.01f,level;
-    Wake(KeywordSpotter k){spotter=k;steady=k.createStream("");}
+    /** Spellings learned from this person's voice, or "". */
+    private final String extra;
+    /** How the detector tends to write the phrase. The asset file holds one more, because it cannot be empty. */
+    static final String[] USUAL={"▁HE Y ▁DO B B Y", "▁HE Y ▁DO B Y", "▁HE Y ▁DA B B Y", "▁HE Y ▁DO B B I E",
+        "▁HI ▁DO B B Y", "▁HI ▁DO B Y", "▁HI ▁DA B B Y", "▁HI ▁DO B B I E",
+        "▁HI ▁DU B Y", "▁HIGH ▁DO B B Y", "▁HIGH ▁DO B Y", "▁HE Y ▁DO LL ▁BE"};
+    Wake(KeywordSpotter k,String learned){spotter=k;extra=all(learned);steady=k.createStream(extra);}
+    /** Learned spellings with their own settings, then the usual ones that were not learned. */
+    static String all(String learned){
+        java.util.Set<String> own=new java.util.HashSet<>();
+        java.util.StringJoiner out=new java.util.StringJoiner("/");
+        if(!learned.isEmpty()) for(String s:learned.split("/")) {own.add(s.replaceAll(" :.*",""));out.add(s);}
+        for(String s:USUAL) if(!own.contains(s)) out.add(s);
+        return out.toString();
+    }
     /** Takes 0.1 s of audio and reports whether the wake phrase was just heard. */
     boolean push(float[] frame){
         float peak=0;
@@ -36,7 +50,7 @@ final class Wake {
     }
     private void begin(int lead){
         if(fresh!=null) fresh.release();
-        fresh=spotter.createStream("");
+        fresh=spotter.createStream(extra);
         left=SPAN;level=.05f;
         for(int i=Math.max(0,seen-lead);i<seen;i++) feed(past[i%OVERLAP]);
     }

@@ -83,8 +83,11 @@ final class Panel extends Dialog {
             field.setMinHeight(a.dp(58));d.move(field,time);fields[i]=field;
             if(i==0){TextView sep=d.label(time,":",25,d.soft,true);sep.setGravity(Gravity.CENTER);sep.setLayoutParams(new LinearLayout.LayoutParams(a.dp(34),-2));}
         }
-        Switch daily=a.add(box,new Switch(a),"Repeat daily",15);
-        TextView error=d.label(box,"A time that has passed starts tomorrow.",13,d.soft,false);
+        String[] every={"Does not repeat","Every day","Every weekday","Every week","Every month"};
+        int[] chosen={0};
+        Button[] repeat=new Button[1];
+        repeat[0]=a.button(box,"Repeat: "+every[0].toLowerCase(java.util.Locale.ROOT),0,()->new Look.Ask(a).setTitle("Repeat").setItems(every,(x,k)->{chosen[0]=k;repeat[0].setText("Repeat: "+every[k].toLowerCase(java.util.Locale.ROOT));}).show());
+        TextView error=d.label(box,"A time that has passed starts tomorrow. Weekly and monthly reminders keep the day of the first one.",13,d.soft,false);
         a.button(box,"Save reminder",0xff08695f,()->{
             String text=title.getText().toString().trim();
             if(text.isEmpty()){error.setText("Enter a task first.");return;}
@@ -94,7 +97,9 @@ final class Panel extends Dialog {
                 if(!when.isAfter(now))when=when.plusDays(1);
                 long at=when.toInstant().toEpochMilli();
                 String clash=Clash.busy(a,at,text);
-                a.answer.setText(a.memory.add(text,at,daily.isChecked()));p.dismiss();
+                String rule=new String[]{null,"daily","weekly:1,2,3,4,5","weekly:"+when.getDayOfWeek().getValue(),"monthly:"+when.getDayOfMonth()}[chosen[0]];
+                if(rule!=null) at=Repeat.next(rule,when.toLocalTime(),now).toInstant().toEpochMilli();
+                a.answer.setText(a.memory.add(text,at,rule));p.dismiss();
                 if(clash!=null) a.dashboard.detail("Reminder saved",clash);
             }catch(java.time.DateTimeException|NumberFormatException e){error.setText("Use an hour from 00 to 23 and minutes from 00 to 59.");}
         });

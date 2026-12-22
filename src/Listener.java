@@ -162,7 +162,7 @@ public class Listener extends Service {
         AudioRecord mic=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,
             AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,
             Math.max(32768,AudioRecord.getMinBufferSize(16000,16,2)));
-        Wake wake=new Wake(spotter);
+        Wake wake=new Wake(spotter,memory.store.getString("wakeExtra",""));
         float[] clip=null;
         // Keep the onset of quiet words before the detector crosses its threshold.
         float[] recent=new float[18*16000];

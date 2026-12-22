@@ -22,7 +22,10 @@ final class Memory {
     /** A task as a short title: "remind me to pay rent at 9 pm" becomes "Pay rent". */
     static String tidy(String text) {
         String s=text.trim().replaceFirst("(?iu)^(?:please )?(?:remind me(?: (?:to|about|that))?|add (?:a )?task(?: to)?|i (?:need|have) to|i must)\\s+","");
-        if(s.equals(text.trim())) return s;
+        boolean asked=!s.equals(text.trim());
+        String once=Repeat.strip(s);
+        if(!asked&&once.equals(s)) return s;
+        s=once;
         s=s.replaceFirst("(?iu)^(?:tomorrow|today|"+DATED+"|(?:at|by) \\d{1,2}(?:[:.]\\d\\d)? ?(?:[ap]\\.?m\\.?)?|in \\d+ (?:minutes?|hours?)) (?:(?:at|by) \\d{1,2}(?:[:.]\\d\\d)? ?(?:[ap]\\.?m\\.?)? )?(?:to |about )?","");
         String end="(?iu)[, ]+(?:tomorrow|today|every day|daily|"+DATED+"|(?:at|by) \\d{1,2}(?:[:.]\\d\\d)? ?(?:[ap]\\.?m\\.?)?|in \\d+ (?:minutes?|hours?))[.! ]*$";
         for(int i=0;i<3;i++) s=s.replaceFirst(end,"");
@@ -37,13 +40,15 @@ final class Memory {
         int id;
         String text;
         long due,created,completed;
+        /** True for anything that comes back; rule says when. */
         boolean done, daily;
+        String rule="daily";
         String label() {
             if (due==0) return "Memory";
             if (done) return "Done";
             String stamp=Instant.ofEpochMilli(due).atZone(ZoneId.systemDefault())
                 .format(DateTimeFormatter.ofPattern("dd MMM · h:mm a"));
-            return (daily?"Daily · ":"")+stamp;
+            return (daily?Repeat.words(rule)+" · ":"")+stamp;
         }
     }
     List<Entry> all() {
@@ -58,11 +63,26 @@ final class Memory {
             e.completed=store.getLong("completed"+e.id,0);
             e.done=store.getBoolean("done"+e.id,false);
             e.daily=store.getBoolean("daily"+e.id,false);
+            e.rule=store.getString("rule"+e.id,"daily");
             list.add(e);
         }
         list.sort(Comparator.comparing((Entry e)->e.done)
             .thenComparingLong(e->e.due==0?Long.MAX_VALUE:e.due));
         return list;
+    }
+    private static final Pattern BARE=Pattern.compile("(?iu)\\b(?:at|by) (\\d{1,2})(?= ?(?:$|[,.?!]|o['’]?clock|(?:to|on|every|each|tomorrow|today|tonight|sharp|and|for|in the|morning|afternoon|evening|night)\\b))");
+    /** The next time a repeating reminder is due. */
+    static long first(String text,String rule,ZonedDateTime now) {
+        String s=text.toLowerCase(Locale.ROOT);
+        LocalTime time;
+        Matcher clock=CLOCK.matcher(s),bare=BARE.matcher(s);
+        String part=s.matches("(?s).*\\bmorning\\b.*")?" morning":s.matches("(?s).*\\b(?:evening|night|afternoon)\\b.*")?" evening":"";
+        for(String tamil:new String[]{"காலை","மாலை","இரவு","மதியம்"}) if(s.contains(tamil)) part+=" "+tamil;
+        ZonedDateTime dawn=now.toLocalDate().atStartOfDay(now.getZone()).minusMinutes(1);
+        boolean found=clock.find(),plain=!found&&bare.find();
+        if(found||plain) time=Instant.ofEpochMilli(due(part+" "+(found?clock.group():bare.group()),dawn)).atZone(now.getZone()).toLocalTime();
+        else time=LocalTime.of(s.matches("(?s).*\\bnight\\b.*")?21:s.matches("(?s).*\\bevening\\b.*")?18:s.matches("(?s).*\\bafternoon\\b.*")?14:9,0);
+        return Repeat.next(rule,time,now).toInstant().toEpochMilli();
     }
     static long due(String text,ZonedDateTime now) {
         String s=text.toLowerCase(Locale.ROOT);
@@ -95,6 +115,18 @@ final class Memory {
                 if(day!=null&&!day.weekly) throw new IllegalArgumentException("That time has already passed. Please check the date.");
                 target=target.plusDays(day==null?1:7);
             }
+        } else if((clock=BARE.matcher(s)).find()) {
+            // "at 5" means the afternoon and "at 9" the morning, unless that has passed or a word says otherwise.
+            int hour=Integer.parseInt(clock.group(1));
+            if(hour<1||hour>23) throw new IllegalArgumentException("Please check the time.");
+            boolean late=s.matches("(?s).*\\b(?:evening|night|tonight|afternoon)\\b.*"),early=s.matches("(?s).*\\bmorning\\b.*");
+            if(hour<12&&!early&&(late||hour<7)) hour+=12;
+            target=target.withHour(hour).withMinute(0);
+            if(!target.isAfter(now)&&day==null&&!early&&hour<12) target=target.plusHours(12);
+            if(!target.isAfter(now)) {
+                if(day!=null&&!day.weekly) throw new IllegalArgumentException("That time has already passed. Please check the date.");
+                target=target.plusDays(day==null?1:7).withHour(hour);
+            }
         } else {
             target=target.withHour(tomorrow||day!=null&&!day.date.equals(now.toLocalDate())?9:18).withMinute(0);
             if (!target.isAfter(now)) {
@@ -109,18 +141,19 @@ final class Memory {
         Reminders.schedule(context);
         context.sendBroadcast(new Intent(CHANGE).setPackage(context.getPackageName()));
     }
-    String add(String text,long due,boolean daily) {
+    String add(String text,long due,boolean daily) {return add(text,due,daily?"daily":null);}
+    String add(String text,long due,String rule) {
         text=text.trim();
         if(text.isEmpty()) return "Enter a task or memory";
         synchronized(Memory.class) {
             for(Entry e:all()) {
-                if(!e.done && e.text.equalsIgnoreCase(text) && (due==0)==(e.due==0)
+                if(!e.done && e.daily==(rule!=null) && (rule==null || rule.equals(e.rule)) && e.text.equalsIgnoreCase(text) && (due==0)==(e.due==0)
                         && Math.abs(e.due-due)<60000) return e.label()+" · "+e.text;
             }
             int id=store.getInt("next",100);
             store.edit().putInt("next",id+1).putString("item."+id,text)
                 .putLong("created"+id,System.currentTimeMillis())
-                .putLong("due"+id,due).putBoolean("daily"+id,daily).commit();
+                .putLong("due"+id,due).putBoolean("daily"+id,rule!=null).putString("rule"+id,rule==null?"daily":rule).commit();
             Trail.add(context,(due==0?"Saved a note · ":"Set a reminder · ")+text);
             changed();
             for(Entry e:all()) if(e.id==id) return (due==0?"Note saved":"Reminder set")+" · "+e.label()+"\n"+tidy(text);
@@ -132,14 +165,16 @@ final class Memory {
             if(!store.contains("item."+id)) return;
             SharedPreferences.Editor editor=store.edit();
             if(delete) {
-                editor.remove("item."+id).remove("due"+id).remove("done"+id).remove("daily"+id)
+                editor.remove("item."+id).remove("due"+id).remove("done"+id).remove("daily"+id).remove("rule"+id)
                     .remove("created"+id).remove("completed"+id);
                 for(String key:store.getAll().keySet()) if(key.startsWith("repeat."+id+".")) editor.remove(key);
             }
             else if(store.getBoolean("daily"+id,false)) {
                 editor.putLong("repeat."+id+"."+System.currentTimeMillis(),System.currentTimeMillis());
                 ZonedDateTime next=Instant.ofEpochMilli(store.getLong("due"+id,0)).atZone(ZoneId.systemDefault());
-                do {next=next.plusDays(1);} while(!next.isAfter(ZonedDateTime.now()));
+                // Marking it done early moves past the coming time too.
+                ZonedDateTime now=ZonedDateTime.now();
+                next=Repeat.next(store.getString("rule"+id,"daily"),next.toLocalTime(),next.isAfter(now)?next:now);
                 editor.putLong("due"+id,next.toInstant().toEpochMilli());
             } else editor.putBoolean("done"+id,true).putLong("completed"+id,System.currentTimeMillis());
             editor.remove("alert"+id).commit();
@@ -171,7 +206,9 @@ final class Memory {
             Matcher request=Pattern.compile("(?iu)\\bremind me\\b|நினைவூட்டு|நினைவுபடுத்து|ஞாபகப்படுத்து").matcher(q);
             if(request.find() && !q.matches(".*(don't|do not|never|cancel|வேண்டாம்).*")) {
                 if(request.group().equals("remind me")) {
-                    text=text.substring(request.start());
+                    // "On Friday, remind me to call" keeps its day.
+                    String before=text.substring(0,request.start()).replaceAll("(?iu)\\b(?:please|can you|could you|dobby|and|hey|hi)\\b|[,.!]"," ").trim();
+                    text=text.substring(request.start()).replaceAll("[?!. ]+$","")+(before.matches("(?iu)(?:every|each|on|at|tomorrow|today|in|weekly|monthly|daily|by|this|next)\\b.*")?" "+before:"");
                     q=text.toLowerCase(Locale.ROOT);
                 }
                 q=q.replaceAll("[?!.]+$","");
@@ -179,16 +216,22 @@ final class Memory {
         }
         boolean commitment=q.matches("(?s).*(?:\\bi (?:really |still |also )?(?:need to|have to|must|will|gotta)|\\bi['’]ll|\\bi'm going to|\\bremind me)\\b.*")
             && !q.matches("(?s).*(?:don't|do not|cancel|never|if i |should i |do i |will i |\\bnot\\b).*");
+        // "On the 1st of every month, pay rent" is a request too, unless it describes what people do.
+        if(!ambient && !commitment && q.matches("(?s)(?:every|each|on)\\b.*") && !q.endsWith("?")) {
+            String what=Repeat.strip(q).replaceAll("(?i)^(?:at|by) \\d{1,2}(?:[:.]\\d\\d)? ?(?:[ap]\\.?m\\.?)?[, ]*","");
+            commitment=!what.equals(q) && what.length()>3 && !what.matches("(?s)(?:i|we|my|our|he|she|it|they|the|there|is|are|was|people|a|an|on|every|each)\\b.*") && !q.matches("(?s).*\\b(?:don't|do not|never|not)\\b.*");
+        }
         if((!TASK.matcher(q).find() && !commitment) || q.length()<7 || q.endsWith("?") || q.contains("வேண்டாம்") ||
                 q.matches("(?s).*(?:don't|do not|cancel|never|\\bnot\\b).*")) {
             if(!ambient && q.matches("(?s).*(remind|alarm|set a timer|நினைவு|ஞாபக|அலாரம்).*"))
                 return "No reminder saved. Choose a time in Tasks & memory.";
             return null;
         }
-        boolean daily=q.matches(".*(every day|daily|தினமும்|தினந்தோறும்).*");
         try {
-            long at=due(q,ZonedDateTime.now());
-            String clash=ambient?null:Clash.busy(context,at,text),saved=add(text,at,daily);
+            ZonedDateTime now=ZonedDateTime.now();
+            String rule=Repeat.rule(q,now.toLocalDate());
+            long at=rule==null?due(q,now):first(q,rule,now);
+            String clash=ambient?null:Clash.busy(context,at,text),saved=add(text,at,rule);
             return clash==null?saved:saved+"\n"+clash;
         }
         catch(IllegalArgumentException error) {return ambient?null:error.getMessage();}

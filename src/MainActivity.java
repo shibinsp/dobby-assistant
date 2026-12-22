@@ -456,6 +456,7 @@ public class MainActivity extends Activity {
             else dashboard.detail("Calendar","Access is off. You can enable it later in Settings.");
             return;
         }
+        if(code==17) {if(granted.length==0 || granted[0]!=0) dashboard.detail("Microphone","Dobby needs the microphone to learn your voice.");return;}
         if(code==16) {
             boolean on=granted.length>0 && granted[0]==0;
             memory.store.edit().putBoolean("watchMeet",on).apply();
