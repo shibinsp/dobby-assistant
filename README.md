@@ -81,14 +81,9 @@ Dobby understands English and Tamil speech. It replies in English.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    You(["You"]) -->|voice or text| Phone["<b>Dobby on your phone</b><br/>speech, chat, memory, reminders"]
-    Phone -->|"only if you allow it"| Web["Weather, Wikipedia,<br/>news, exchange rates"]
-    Phone -->|"you tap to continue"| Apps["Messages, maps,<br/>shopping apps"]
-    Phone <-->|"USB, optional"| Mac["<b>Mac helper</b><br/>longer file work"]
-    Mac -.->|"only with --cloud"| Cloud["NVIDIA hosted model"]
-```
+<p align="center">
+  <img src="docs/how-it-works.svg" width="100%" alt="You talk to Dobby on your phone. It goes online only if you allow it, opens other apps when you tap, and can use an optional Mac helper over USB. The Mac helper uses NVIDIA only with the --cloud option.">
+</p>
 
 ## Quick start
 
