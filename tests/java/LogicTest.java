@@ -138,6 +138,49 @@ public class LogicTest {
         same("Open Zomato",Handoff.parse("order biryani").choices("Open Zomato").get(0).label);
         same("https://blinkit.com/s/?q=milk+and+eggs",Handoff.parse("order milk and eggs").uri);
         same("I am late",Handoff.message("WhatsApp Ravi saying I am late"));
+        // 22 December 2026 is a Tuesday.
+        java.time.LocalDate tues=java.time.LocalDate.of(2026,12,22);
+        same("2026-12-25T17:00",due("remind me to call Ravi on friday at 5 pm"));
+        same("2026-12-25T09:00",due("remind me to pay rent on friday"));
+        same("2026-12-29T09:00",due("remind me on tuesday at 9 am to call"));
+        same("2026-12-24T17:00",due("remind me to call Ravi on 24 december at 5 pm"));
+        same("2027-01-05T09:00",due("remind me on january 5 to pay rent"));
+        same("2027-01-03T18:00",due("remind me on the 3rd at 6 pm to pay rent"));
+        same("2026-12-22T21:00",due("remind me to pay rent at 9 pm"));
+        same("2026-12-23T09:00",due("remind me tomorrow to buy 25 bags"));
+        same("2026-12-22T10:10",due("remind me in 10 minutes to call Ravi"));
+        for(String t:new String[]{"remind me on friday 24 december at 5 pm","remind me on 31 november to call","remind me on 22 december at 8 am"}) {
+            boolean refused=false;try {due(t);} catch(IllegalArgumentException e) {refused=true;} same(true,refused);
+        }
+        same(true,When.find("we may 10 people come",tues)==null);
+        same(true,When.find("the 2nd floor",tues)==null);
+        same(true,When.find("every friday",tues)==null);
+        Handoff wrong=Clash.date("remind me to call Ravi on Thursday the 25th at 5 pm",tues);
+        same("25 December is a Friday, not a Thursday. Did you mean Thursday, 24 December or Friday, 25 December?",wrong.note);
+        same("remind me to call Ravi on 24 December at 5 pm",wrong.text);
+        same("remind me to call Ravi on 25 December at 5 pm",wrong.others[0].text);
+        Clash.ask(wrong);same("remind me to call Ravi on 24 December at 5 pm",Clash.picked("Thursday"));
+        same("Thursday",Clash.picked("Thursday"));
+        Clash.ask(wrong);same("remind me to call Ravi on 25 December at 5 pm",Clash.picked("the 25th please"));
+        same("November has only 30 days. Which date did you mean?",Clash.date("my exam is on 31 November",tues).note);
+        same("25 December is a Friday, not a Monday.",Clash.date("is 25 December a Monday?",tues).note);
+        for(String t:new String[]{"my meeting is on Friday 25 December","Tell me about Friday the 13th","I was born on Monday 5 March","call Ravi on Friday about the 24 December trip","I need 25 chairs on Monday"}) same(true,Clash.date(t,tues)==null);
+        same(true,Clash.overlap(10,20,15,30));same(false,Clash.overlap(10,20,20,30));
+        java.util.List<String> eats=java.util.Arrays.asList("I'm vegetarian","I'm allergic to peanuts");
+        same("Check first: you told me “I'm vegetarian”.",Clash.food(eats,"order chicken biryani"));
+        same("Check first: you told me “I'm allergic to peanuts”.",Clash.food(eats,"buy peanut butter"));
+        for(String t:new String[]{"order paneer tikka","order veg biryani","what is chicken tikka"}) same(true,Clash.food(eats,t)==null);
+        same(true,Clash.food(java.util.Arrays.asList("I'm not vegetarian"),"order chicken")==null);
+        same("Call Ravi",Memory.tidy("remind me to call Ravi on friday at 5 pm"));
+        same("Pay rent",Memory.tidy("remind me on 24 December to pay rent"));
+        same("Plan for friday",Memory.tidy("remind me to plan for friday"));
+        same("Lunch with Asha",Handoff.subject("lunch with Asha on friday at 1 pm"));
+        for(String t:new String[]{"What did I miss?","did I miss anything today","Am I forgetting something?"}) same(true,Watch.asks(t));
+        for(String t:new String[]{"I miss you","what did I miss in the last meeting"}) same(false,Watch.asks(t));
+        same(1800000L,Watch.next(0,0));same(600000L,Watch.next(0,25*60000L));same(1800000L,Watch.next(0,10*60000L));
+        same(true,Apps.missedCall(null,"Missed call","Ravi"));same("Ravi",Apps.caller("Missed voice call","Ravi"));same(false,Apps.missedCall("msg","Ravi","call me"));
+        Memory.Entry old=new Memory.Entry();old.text="remind me to pay rent at 9 pm";old.due=1;
+        same("Pay rent (2 days late)",Watch.late(java.util.Arrays.asList(old),2*86400000L+5));
         System.out.println(count+" phone logic checks passed");
     }
 }

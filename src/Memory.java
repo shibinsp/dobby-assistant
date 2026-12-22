@@ -17,12 +17,14 @@ final class Memory {
         context=c.getApplicationContext();
         store=context.getSharedPreferences("memory",0);
     }
+    /** A weekday or date with the word that introduces it. */
+    static final String DATED="(?:(?:on|by|this|next) (?:the )?)+(?:"+When.DAY+"(?:,? (?:the )?\\d{1,2}(?:st|nd|rd|th)?(?: "+When.MONTH+")?)?|\\d{1,2}(?:st|nd|rd|th)?(?: of)? "+When.MONTH+"|\\d{1,2}(?:st|nd|rd|th))";
     /** A task as a short title: "remind me to pay rent at 9 pm" becomes "Pay rent". */
     static String tidy(String text) {
         String s=text.trim().replaceFirst("(?iu)^(?:please )?(?:remind me(?: (?:to|about|that))?|add (?:a )?task(?: to)?|i (?:need|have) to|i must)\\s+","");
         if(s.equals(text.trim())) return s;
-        s=s.replaceFirst("(?iu)^(?:tomorrow|today|(?:at|by) \\d{1,2}(?:[:.]\\d\\d)? ?(?:[ap]\\.?m\\.?)?|in \\d+ (?:minutes?|hours?)) (?:to |about )?","");
-        String end="(?iu)[, ]+(?:tomorrow|today|every day|daily|(?:at|by) \\d{1,2}(?:[:.]\\d\\d)? ?(?:[ap]\\.?m\\.?)?|in \\d+ (?:minutes?|hours?))[.! ]*$";
+        s=s.replaceFirst("(?iu)^(?:tomorrow|today|"+DATED+"|(?:at|by) \\d{1,2}(?:[:.]\\d\\d)? ?(?:[ap]\\.?m\\.?)?|in \\d+ (?:minutes?|hours?)) (?:(?:at|by) \\d{1,2}(?:[:.]\\d\\d)? ?(?:[ap]\\.?m\\.?)? )?(?:to |about )?","");
+        String end="(?iu)[, ]+(?:tomorrow|today|every day|daily|"+DATED+"|(?:at|by) \\d{1,2}(?:[:.]\\d\\d)? ?(?:[ap]\\.?m\\.?)?|in \\d+ (?:minutes?|hours?))[.! ]*$";
         for(int i=0;i<3;i++) s=s.replaceFirst(end,"");
         s=s.trim();
         return s.length()<2?text.trim():s.substring(0,1).toUpperCase(Locale.ROOT)+s.substring(1);
@@ -75,21 +77,30 @@ final class Memory {
             return now.plusMinutes(Math.max(1,n)*(hours?60L:1L)).toInstant().toEpochMilli();
         }
         boolean tomorrow=s.contains("tomorrow") || s.contains("நாளை") || s.contains("நாளைக்கு");
+        When day=tomorrow?null:When.find(s,now.toLocalDate());
+        if(day!=null&&day.problem!=null) throw new IllegalArgumentException(day.problem);
         ZonedDateTime target=now.plusDays(tomorrow?1:0).withSecond(0).withNano(0);
+        if(day!=null) target=day.date.atTime(target.toLocalTime()).atZone(now.getZone());
         Matcher clock=CLOCK.matcher(s);
         if (clock.find()) {
             int hour=Integer.parseInt(clock.group(1)==null?clock.group(4):clock.group(1));
             String mins=clock.group(1)==null?clock.group(5):clock.group(2);
             int minute=mins==null?0:Integer.parseInt(mins);
             String suffix=clock.group(3)==null?"":clock.group(3);
-            if (hour>23 || minute>59) throw new IllegalArgumentException("Invalid time");
+            if (hour>23 || minute>59) throw new IllegalArgumentException("Please check the time.");
             if (hour<12 && (suffix.startsWith("p") || s.matches(".*(மாலை|இரவு|மதியம்).*"))) hour+=12;
             if (hour==12 && (suffix.startsWith("a") || s.contains("காலை"))) hour=0;
             target=target.withHour(hour).withMinute(minute);
-            if (!target.isAfter(now)) target=target.plusDays(1);
+            if (!target.isAfter(now)) {
+                if(day!=null&&!day.weekly) throw new IllegalArgumentException("That time has already passed. Please check the date.");
+                target=target.plusDays(day==null?1:7);
+            }
         } else {
-            target=target.withHour(tomorrow?9:18).withMinute(0);
-            if (!target.isAfter(now)) target=now.plusHours(1);
+            target=target.withHour(tomorrow||day!=null&&!day.date.equals(now.toLocalDate())?9:18).withMinute(0);
+            if (!target.isAfter(now)) {
+                if(day!=null&&day.date.isBefore(now.toLocalDate())) throw new IllegalArgumentException("That date has already passed. Please check it.");
+                target=now.plusHours(1);
+            }
         }
         return target.toInstant().toEpochMilli();
     }
@@ -175,7 +186,11 @@ final class Memory {
             return null;
         }
         boolean daily=q.matches(".*(every day|daily|தினமும்|தினந்தோறும்).*");
-        try {return add(text,due(q,ZonedDateTime.now()),daily);}
-        catch(IllegalArgumentException error) {return "Please check the time.";}
+        try {
+            long at=due(q,ZonedDateTime.now());
+            String clash=ambient?null:Clash.busy(context,at,text),saved=add(text,at,daily);
+            return clash==null?saved:saved+"\n"+clash;
+        }
+        catch(IllegalArgumentException error) {return ambient?null:error.getMessage();}
     }
 }

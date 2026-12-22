@@ -687,13 +687,13 @@ final class Dashboard {
         popup.show();
     }
     int offset,filter,pageIndex,revision;
-    final String[] groups={"Listening & privacy","Voice & model","Mail & calendar","Mac & BrightERP","Backup & export","Personality & suggestions","Internet & location","Apps & notifications","About you & memory","Chat history"};
+    final String[] groups={"Listening & privacy","Voice & model","Mail & calendar","Mac & BrightERP","Backup & export","Personality & suggestions","Internet & location","Apps & notifications","About you & memory","Chat history","Alerts & checks"};
     void settings(){
         title("Settings","");
-        String[] details={"Speech highlights and task capture","Language, speaking speed and preview","Gmail previews and calendar access","USB connection and data import","365 days of activity","Style, daily check-ins and quiet hours","What Dobby can use online","Open apps, read and answer messages","Your name, details and saved notes","Save, clear or keep chats private"};
-        String[] icons={"mic","speaker","mail","laptop","box","face","globe","grid","person","chat"};
-        int[] shades={Look.TEAL,Look.BLUE,Look.CORAL,Look.VIOLET,Look.AMBER,Look.CORAL,Look.BLUE,Look.VIOLET,Look.AMBER,Look.TEAL};
-        section("Personal",new int[]{8,5,1},icons,shades,details);
+        String[] details={"Speech highlights and task capture","Language, speaking speed and preview","Gmail previews and calendar access","USB connection and data import","365 days of activity","Style, daily check-ins and quiet hours","What Dobby can use online","Open apps, read and answer messages","Your name, details and saved notes","Save, clear or keep chats private","Missed messages, events, late tasks and clashes"};
+        String[] icons={"mic","speaker","mail","laptop","box","face","globe","grid","person","chat","clock"};
+        int[] shades={Look.TEAL,Look.BLUE,Look.CORAL,Look.VIOLET,Look.AMBER,Look.CORAL,Look.BLUE,Look.VIOLET,Look.AMBER,Look.TEAL,Look.BLUE};
+        section("Personal",new int[]{8,10,5,1},icons,shades,details);
         appearance();
         section("Privacy and access",new int[]{0,9,7,6},icons,shades,details);
         section("Connections and data",new int[]{2,3,4},icons,shades,details);
@@ -731,6 +731,35 @@ final class Dashboard {
             int k=i;
             chip(line,names[i],i==now,()->{if(k!=now) {a.memory.store.edit().putInt(key,k).commit();after.run();}}).setSelected(i==now);
         }
+    }
+    private void alerts(LinearLayout box) {
+        android.content.SharedPreferences store=a.memory.store;
+        label(box,"Tell me about",15,accent,true);
+        String[] names={"Events starting in 15 minutes","Messages and missed calls I haven’t opened","Tasks that are late"};
+        String[] notes={"Uses your calendar on this phone.","Looks every half hour at notifications still waiting. A message counts after 2 hours, a missed call after 30 minutes. Dobby shows who it is from, never the message, and skips groups.","One summary a day, after 10 am, in place of a repeat for each task."};
+        for(int i=0;i<3;i++) {
+            String key=Watch.KINDS[i];
+            int k=i;
+            Switch s=a.add(box,new Switch(a),names[i],15);
+            s.setChecked(store.getBoolean(key,false));
+            s.setOnCheckedChangeListener((v,on)->{
+                if(on&&!a.ensureNotifications(5)) {v.setChecked(false);return;}
+                if(on&&k==0&&a.checkSelfPermission(android.Manifest.permission.READ_CALENDAR)!=0) {a.requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR},16);return;}
+                store.edit().putBoolean(key,on).apply();
+                Watch.schedule(a);
+                if(on&&k==1&&Inbox.live==null) {
+                    detail("One more step","Switch on Dobby in the list that opens next.");
+                    a.startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                }
+            });
+            label(box,notes[i],14,soft,false);
+        }
+        label(box,"No more than "+Watch.LIMIT+" message and task alerts a day. All alerts stop during quiet hours, 10 pm to 7 am, if those are on. Android may delay a check while the phone sleeps.",14,soft,false);
+        label(box,"In conversation",15,accent,true);
+        Switch checks=a.add(box,new Switch(a),"Point out clashes and wrong dates",15);
+        checks.setChecked(store.getBoolean("checks",true));
+        checks.setOnCheckedChangeListener((v,on)->store.edit().putBoolean("checks",on).apply());
+        label(box,"For example, two meetings at the same time, or a weekday that doesn’t match the date. Only when you are talking to Dobby. You can also ask “What did I miss?”",14,soft,false);
     }
     private void you(LinearLayout box) {
         android.content.SharedPreferences store=a.memory.store;
@@ -818,6 +847,7 @@ final class Dashboard {
         }
         if(index==8) you(box);
         if(index==9) chats(box);
+        if(index==10) alerts(box);
         if(index==5) {
             label(box,"Personality",15,accent,true);
             for(int from=0;from<4;from+=2) {

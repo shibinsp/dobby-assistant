@@ -72,6 +72,25 @@ final class Apps {
         return out;
     }
     static int waiting(){return now().size();}
+    /** A message or missed call that is still in the notifications. The message itself is not kept. */
+    static final class Waiting {String key,who,app;long at;boolean call;PendingIntent open;}
+    private static final String MISSED="(?iu).*\\bmissed (?:\\d+ )?(?:voice |video |phone )?calls?\\b.*";
+    static boolean missedCall(String category,String title,String text){return "missed_call".equals(category)||title.matches(MISSED)||text.matches(MISSED);}
+    static String caller(String title,String text){return !title.isEmpty()&&!title.matches(MISSED)?title:!text.isEmpty()&&!text.matches(MISSED)?text:"someone";}
+    static List<Waiting> waitingFor(Context c){
+        List<Waiting> out=new ArrayList<>();
+        for(StatusBarNotification s:now()) {
+            Notification n=s.getNotification();
+            String title=text(n,Notification.EXTRA_TITLE),body=text(n,Notification.EXTRA_TEXT);
+            boolean call=missedCall(n.category,title,body);
+            if(!call&&(action(n)==null||title.isEmpty()||n.extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)||MAIL.contains(s.getPackageName()))||CODE.matcher(title+" "+body).find()) continue;
+            Waiting w=new Waiting();
+            w.key=s.getKey();w.who=call?caller(title,body):title;w.app=label(c,s.getPackageName());w.at=s.getPostTime();w.call=call;w.open=n.contentIntent;
+            out.add(w);
+        }
+        out.sort((x,y)->Long.compare(y.at,x.at));
+        return out;
+    }
     private static final Set<String> MAIL=new HashSet<>(Arrays.asList("com.google.android.gm","com.microsoft.office.outlook","com.samsung.android.email.provider","com.yahoo.mobile.client.android.mail"));
     static boolean shortens(String text){return text.matches("(?iu).*\\b(?:summari[sz]e|summary|important|gist|anything urgent)\\b.*");}
     /** The person in "what should I reply to Ravi?", or null. */

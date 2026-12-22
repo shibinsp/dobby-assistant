@@ -3,7 +3,8 @@ import java.util.*;
 import java.util.regex.*;
 /** Prepares something in another app or website. Nothing opens until the user taps, and they finish it there. */
 final class Handoff {
-    final String label,uri,note;
+    final String label,uri;
+    String note;
     String text="";
     boolean used;
     /** Other places that can do the same thing, and the kind of choice this is. */
@@ -95,7 +96,7 @@ final class Handoff {
     }
     /** Removes the time words so they do not end up in the event title. */
     static String subject(String event){
-        String s=event.replaceAll("(?iu)\\b(?:at |by )?\\d{1,2}(?:[:.]\\d\\d)?\\s*(?:[ap]\\.?m\\.?)?(?=\\s|$)|\\b(?:today|tomorrow|tonight)\\b|\\bfor(?=\\s*$)"," ").replaceAll("\\s+"," ").trim();
+        String s=event.replaceAll("(?iu)\\b"+Memory.DATED+"(?!\\p{L})"," ").replaceAll("(?iu)\\b(?:at |by )?\\d{1,2}(?:[:.]\\d\\d)?\\s*(?:[ap]\\.?m\\.?)?(?=\\s|$)|\\b(?:today|tomorrow|tonight)\\b|\\bfor(?=\\s*$)"," ").replaceAll("\\s+"," ").trim();
         return s.isEmpty()?"Event":s.substring(0,1).toUpperCase(Locale.ROOT)+s.substring(1);
     }
 }

@@ -15,6 +15,8 @@ A private voice assistant for Android. Say "Hi Dobby" to talk, plan, remember an
 - **Talks:** wake phrase, back-and-forth conversation, and a listening screen that opens over the lock screen.
 - **Remembers:** learns facts you state about yourself, shows them, and forgets them when asked. It never learns from private chats.
 - **Plans:** reminders, goals, trackers, lists, countdowns and a daily briefing.
+- **Catches missed things (optional):** alerts before events, for messages and missed calls you have not opened, and for late tasks. Each is off until you switch it on.
+- **Points out clashes:** a weekday that does not match the date, overlapping plans, or food you said you do not eat. Only while you are talking to it.
 - **Researches and writes:** reads several Wikipedia articles and saves notes with sources, or drafts letters and reports, all without the Mac.
 - **Helps with messages:** reads waiting notifications, suggests replies and drafts email. Nothing is sent until you tap.
 - **Prepares shopping and travel:** offers a choice of apps with your search filled in where the app supports it. You order and pay there.
@@ -24,7 +26,7 @@ A private voice assistant for Android. Say "Hi Dobby" to talk, plan, remember an
 Speech is understood in English and Tamil. Replies are in English.
 
 ## Try saying
-"Brief me" · "I'm vegetarian" · "What do you know about me?" · "Research solar panels" · "Write a letter about a late delivery" · "What should I reply to Ravi?" · "Order biryani" · "Track water 8 glasses a day"
+"Brief me" · "What did I miss?" · "I'm vegetarian" · "What do you know about me?" · "Research solar panels" · "Write a letter about a late delivery" · "What should I reply to Ravi?" · "Order biryani" · "Track water 8 glasses a day"
 
 ## Build and install
 You need macOS on Apple silicon, JDK 17, `adb`, and an arm64 phone with Android 11 or later. The models and tools take several gigabytes.
@@ -61,7 +63,7 @@ uv run --no-project --with openpyxl --with python-docx --with pypdf --with defus
 
 ## Privacy
 - **Internet is off until you allow it.** Search words go to Wikipedia, city names or a location rounded to about 10 km go to Open-Meteo, and headlines and exchange rates come from BBC News and Frankfurter. Pages you ask for are opened directly.
-- **Notifications are read only when you ask** or for a count in the briefing. Messages that mention codes or passwords are skipped by keyword, which can miss some.
+- **Notifications are read only when you ask**, for a count in the briefing, or every half hour if you switch on message alerts. Alerts show who a message is from, not what it says. Messages that mention codes or passwords are skipped by keyword, which can miss some.
 - **Highlights are optional.** When on, Dobby keeps selected text from nearby speech. Tell people around you, and check the recording laws where you live.
 - **Private chats are not saved.** Other chats can be switched off or deleted in Settings.
 - Dobby cannot see or control what happens inside other apps.

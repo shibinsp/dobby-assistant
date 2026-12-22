@@ -77,7 +77,10 @@ final class Facts {
         }
         String fact=s.getBoolean("learn",true)&&!hidden?find(text):null;
         if(fact==null) return null;
-        save(s,with(facts,fact));
+        List<String> next=with(facts,fact);
+        save(s,next);
+        for(String old:facts) if(old.toLowerCase(Locale.ROOT).startsWith("my ")&&!next.contains(old)&&!old.equalsIgnoreCase(fact)&&fact.toLowerCase(Locale.ROOT).startsWith("my "))
+            return "Earlier you told me “"+old+"”. I’ve changed it to “"+fact+"”.";
         return "Got it, I’ll remember that. "+fact+".";
     }
 }

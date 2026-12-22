@@ -92,7 +92,10 @@ final class Panel extends Dialog {
                 int h=Integer.parseInt(fields[0].getText().toString()),m=Integer.parseInt(fields[1].getText().toString());
                 java.time.ZonedDateTime now=java.time.ZonedDateTime.now(),when=now.withHour(h).withMinute(m).withSecond(0).withNano(0);
                 if(!when.isAfter(now))when=when.plusDays(1);
-                a.answer.setText(a.memory.add(text,when.toInstant().toEpochMilli(),daily.isChecked()));p.dismiss();
+                long at=when.toInstant().toEpochMilli();
+                String clash=Clash.busy(a,at,text);
+                a.answer.setText(a.memory.add(text,at,daily.isChecked()));p.dismiss();
+                if(clash!=null) a.dashboard.detail("Reminder saved",clash);
             }catch(java.time.DateTimeException|NumberFormatException e){error.setText("Use an hour from 00 to 23 and minutes from 00 to 59.");}
         });
         a.button(box,"Save as note",0,()->{

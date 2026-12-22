@@ -12,6 +12,7 @@ public class Reminders extends BroadcastReceiver {
     }
     static void schedule(Context c) {
         Nudges.schedule(c);
+        Watch.schedule(c);
         synchronized(Memory.class) {
             Memory db=new Memory(c);
             long first=Long.MAX_VALUE;
@@ -28,9 +29,10 @@ public class Reminders extends BroadcastReceiver {
         }
     }
     @Override public void onReceive(Context c,Intent intent) {
-        if("nudge".equals(intent.getAction())) {
+        if("nudge".equals(intent.getAction())||"watch".equals(intent.getAction())) {
+            boolean watch="watch".equals(intent.getAction());
             PendingResult result=goAsync();
-            new Thread(()->{try {Nudges.show(c.getApplicationContext());} finally {result.finish();}}).start();
+            new Thread(()->{try {if(watch) Watch.check(c.getApplicationContext()); else Nudges.show(c.getApplicationContext());} catch(RuntimeException e) {android.util.Log.e("Dobby","Check failed",e);} finally {result.finish();}}).start();
             return;
         }
         synchronized(Memory.class) {
@@ -54,7 +56,9 @@ public class Reminders extends BroadcastReceiver {
                         .setContentIntent(open(c)).setAutoCancel(true)
                         .addAction(new Notification.Action.Builder(null,"Done",
                             PendingIntent.getBroadcast(c,e.id,done,FLAGS)).build()).build();
-                    manager.notify(e.id,note);
+                    // Late tasks come as one daily summary when that alert is on.
+                    boolean repeat=db.store.contains("alert"+e.id)&&!e.daily&&now-e.due>43200000L;
+                    if(!repeat||!db.store.getBoolean("watchLate",false)) manager.notify(e.id,note);
                     long next=Instant.ofEpochMilli(e.due).atZone(ZoneId.systemDefault()).plusDays(1).toInstant().toEpochMilli();
                     while(next<=now) next=Instant.ofEpochMilli(next).atZone(ZoneId.systemDefault()).plusDays(1).toInstant().toEpochMilli();
                     db.store.edit().putLong("alert"+e.id,next).commit();

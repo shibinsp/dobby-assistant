@@ -104,14 +104,31 @@ final class Chat {
         int chat=current();
         String text=strip(raw),reply=null;
         if(!postponed.isEmpty() && text.matches("(?i)(?:please )?(?:try|start|do it) (?:again|now)[.! ]*")) text=postponed;
+        text=Clash.picked(text);
         String fixed=repair(text);
         if(!greeting(raw)) {
-            String known=Brief.asks(text)?Brief.text(c):Facts.handle(memory.store,text,hidden);
+            Handoff wrong=Clash.on(c)?Clash.date(text,java.time.LocalDate.now()):null;
+            if(wrong!=null) {
+                Clash.ask(wrong);
+                if(wrong.label.isEmpty()) answer(chat,wrong.note,null); else offer(chat,wrong);
+                return wrong.note;
+            }
+            String known=Watch.asks(text)?Watch.missed(c):Brief.asks(text)?Brief.text(c):Facts.handle(memory.store,text,hidden);
             if(known!=null) {answer(chat,known,null);return known;}
             Object phone=Apps.handle(c,ai,text);
             if(phone instanceof String) {answer(chat,(String)phone,null);return (String)phone;}
             Handoff offer=phone!=null?(Handoff)phone:offer(ai,text);
-            if(offer!=null) {offer(chat,offer);return offer.note;}
+            if(offer!=null) {
+                String warn=null;
+                if(offer.uri.equals("dobby:event")) try {warn=Clash.busy(c,Memory.due(offer.text,java.time.ZonedDateTime.now()),"event "+offer.text);} catch(IllegalArgumentException e) {warn=e.getMessage();}
+                else if(Clash.on(c)) {
+                    List<String> facts=Facts.all(memory.store);
+                    facts.add(memory.store.getString("about",""));
+                    warn=Clash.food(facts,text);
+                }
+                if(warn!=null) offer.note=warn+"\n"+offer.note;
+                offer(chat,offer);return offer.note;
+            }
             reply=Board.handle(c,ai,fixed);
             Online online=reply==null?Online.parse(text):null;
             if(online!=null) {

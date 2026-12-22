@@ -225,6 +225,7 @@ public class MainActivity extends Activity {
     void act(Handoff h) {
         if(h.uri.equals("dobby:online")) {memory.store.edit().putBoolean("online",true).apply();Trail.add(this,"Turned on internet access");send(h.text);return;}
         if(!h.kind.isEmpty()) memory.store.edit().putString("favourite."+h.kind,h.label).apply();
+        if(h.uri.equals("dobby:say")) {send(h.text);return;}
         if(h.uri.startsWith("dobby:paper:")) {dashboard.paper(h.uri.substring(12));return;}
         if(h.uri.equals("dobby:notices")) {
             memory.store.edit().putBoolean("notices",true).apply();
@@ -455,6 +456,14 @@ public class MainActivity extends Activity {
             else dashboard.detail("Calendar","Access is off. You can enable it later in Settings.");
             return;
         }
+        if(code==16) {
+            boolean on=granted.length>0 && granted[0]==0;
+            memory.store.edit().putBoolean("watchMeet",on).apply();
+            Watch.schedule(this);
+            dashboard.panel(10);
+            if(!on) dashboard.detail("Calendar","Dobby needs calendar access to warn you before events.");
+            return;
+        }
         if(code==11) {
             if(granted.length>0 && granted[0]==0) send(retry);
             else dashboard.detail("Location","Location is off. You can still ask with a place name, such as “weather in Chennai”.");
@@ -497,6 +506,15 @@ public class MainActivity extends Activity {
             if(target.equals("voice") && !Listener.conversing) converse();
         }
     }
+    /** Opens the place a notification points to, once. */
+    private void arrive(Intent i) {
+        String place=i.getStringExtra("open");
+        if(place==null || (i.getFlags()&Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)!=0) return;
+        i.removeExtra("open");
+        WidgetAction.target=place;
+    }
+    @Override protected void onNewIntent(Intent i) {super.onNewIntent(i);setIntent(i);arrive(i);}
+    @Override protected void onStart() {super.onStart();arrive(getIntent());}
     @Override protected void onResume() { super.onResume(); Work.visible=true; resumeWake(); route(); }
     @Override protected void onPause() { Work.visible=false; super.onPause(); }
     @Override protected void onDestroy() {
