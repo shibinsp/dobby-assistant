@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+*.apk
+*.apk.idsig
+.DS_Store
+.venv/
+.pytest_cache/
+mac.key
+*.jks

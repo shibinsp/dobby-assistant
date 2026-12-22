@@ -1,0 +1,6 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:background="@drawable/widget_bg" android:padding="8dp">
+<ImageView android:id="@+id/face" android:layout_height="50dp" android:layout_width="50dp" android:src="@drawable/dobby" android:contentDescription="Open Dobby"/>
+<TextView android:id="@+id/voice" android:layout_height="match_parent" android:layout_width="0dp" android:layout_weight="1" android:text="Talk" android:gravity="center" android:textSize="14sp" android:textColor="#FFFFFF" android:textStyle="bold"/>
+<TextView android:id="@+id/tasks" android:layout_height="match_parent" android:layout_width="0dp" android:layout_weight="1" android:text="Tasks" android:gravity="center" android:textSize="14sp" android:textColor="#FFFFFF" android:textStyle="bold"/>
+<TextView android:id="@+id/meet" android:layout_height="match_parent" android:layout_width="0dp" android:layout_weight="1" android:text="Meetings" android:gravity="center" android:textSize="14sp" android:textColor="#FFFFFF" android:textStyle="bold"/>
+</LinearLayout>
